@@ -18,7 +18,7 @@ nix develop          # o direnv allow
 npm ci
 ```
 
-Sin Nix alcanza con Node 20 o más nuevo. Si no se van a usar los tests de Cypress, `CYPRESS_INSTALL_BINARY=0 npm ci` evita bajar el binario.
+Sin Nix alcanza con Node 20 o más nuevo. El dev shell no baja el binario de Cypress (`CYPRESS_INSTALL_BINARY=0`): el que baja npm no corre en NixOS, y los tests e2e usan el de nixpkgs (ver abajo).
 
 ## Comandos
 
@@ -27,8 +27,24 @@ npm run dev      # servidor de desarrollo en http://localhost:5173 (proxy de /ap
 npm run lint
 npm test         # tests unitarios (Vitest)
 npm run build    # build estático en dist/
-npm run cypress  # tests e2e de la cátedra (con la UI levantada)
+npm run cypress  # Cypress interactivo (en nix develop .#e2e)
+npm run e2e      # Cypress sin ventana (en nix develop .#e2e)
 ```
+
+## Tests de Cypress
+
+Corren contra el sistema completo, con el login local de `snippet-searcher-infra`: la UI servida por NGINX en `http://localhost:8088` y el login en `http://auth.localhost:8088` (`CYPRESS_BASE_URL` y `CYPRESS_AUTH_URL` los cambian).
+
+```sh
+# en snippet-searcher-infra
+COMPOSE_FILE=$COMPOSE_FILE:docker-compose.local-auth.yml docker-compose up -d --pull never
+dev/ui.sh                 # construye esta UI para el login local y la deja en NGINX
+
+# acá
+nix develop .#e2e -c npm run e2e
+```
+
+El shell `e2e` trae el Cypress de nixpkgs (`CYPRESS_RUN_BINARY`), de la misma versión que el paquete `cypress` de `package.json`: si se actualiza uno, hay que actualizar el otro. Los tests entran por la página del login local como alice, preparan datos por la API con el grant `password` del servidor de prueba (`cy.createSnippet`) y cada uno crea sus propios snippets con nombres únicos. No corren en CI porque necesitan el sistema levantado.
 
 ## Configuración
 

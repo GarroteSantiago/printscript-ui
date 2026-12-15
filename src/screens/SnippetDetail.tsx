@@ -148,6 +148,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             <Box display={"flex"} gap={2}>
               <Bòx flex={1} height={"fit-content"} overflow={"none"} minHeight={"500px"} bgcolor={'black'} color={'white'} code={code}>
                 <Editor
+                    data-testid={"snippet-code-editor"}
                     value={code}
                     padding={10}
                     onValueChange={(code) => setCode(code)}
