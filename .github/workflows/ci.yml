@@ -9,7 +9,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      # Los tests de Cypress no corren en CI (necesitan la UI levantada y login)
+      # Cypress no corre acá: necesita el sistema levantado. Corre en el workflow E2E de snippet-searcher-infra
       CYPRESS_INSTALL_BINARY: 0
     steps:
       - uses: actions/checkout@v4
