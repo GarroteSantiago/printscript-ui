@@ -111,6 +111,7 @@ export const SnippetExecution = ({snippetId, hasUnsavedChanges}: SnippetExecutio
         </Box>
         <Bòx flex={1} overflow={"none"} minHeight={200} bgcolor={'black'} color={'white'} code={code}>
           <Editor
+              data-testid={"execution-output"}
               value={code}
               padding={10}
               onValueChange={() => undefined}

@@ -1,50 +1,67 @@
-import {BACKEND_URL} from "../../src/utils/constants";
-import {FakeSnippetStore} from "../../src/utils/mock/fakeSnippetStore";
+describe('Snippet detail tests', () => {
+  const content = 'let nombre: string = readInput("Nombre");\nlet saludo: string = "Hola " + nombre;\nprintln(saludo);\n'
+  let name: string
+  let id: string
 
-describe('Add snippet tests', () => {
-  const fakeStore = new FakeSnippetStore()
   beforeEach(() => {
-    // cy.loginToAuth0(
-    //     AUTH0_USERNAME,
-    //     AUTH0_PASSWORD
-    // )
-    cy.intercept('GET', BACKEND_URL+"/snippets/*", {
-      statusCode: 201,
-      body: fakeStore.getSnippetById("1"),
-    }).as("getSnippetById")
-    cy.intercept('GET', BACKEND_URL+"/snippets").as("getSnippets")
-
-    cy.visit("/")
-
-    // cy.wait("@getSnippets")
-    cy.wait(2000) // TODO comment this line and uncomment 19 to wait for the real data
-    cy.get('.MuiTableBody-root > :nth-child(1) > :nth-child(1)').click();
+    name = `detail ${Date.now()}`
+    cy.createSnippet('alice', {name, content}).then(snippet => {
+      id = snippet.id
+    })
+    cy.login('alice')
+    cy.openSnippet(name)
   })
 
-  it('Can share a snippet ', () => {
+  it('Can share a snippet', () => {
+    cy.intercept('POST', '/api/snippets/*/share').as('share')
+
     cy.get('[aria-label="Share"]').click();
-    cy.get('#\\:rl\\:').click();
-    cy.get('#\\:rl\\:-option-0').click();
-    cy.get('.css-1yuhvjn > .MuiBox-root > .MuiButton-contained').click();
-    cy.wait(2000)
+    cy.get('input[role="combobox"]').type('bob');
+    // La búsqueda de usuarios espera 3 s sin teclear
+    cy.contains('[role="option"]', 'bob', {timeout: 15000}).click();
+    cy.contains('button', /^Share$/).click();
+
+    cy.wait('@share').its('response.statusCode').should('eq', 200);
+    cy.contains('Snippet shared').should('be.visible');
+    cy.then(() => cy.getSnippet('bob', id)).its('status').should('eq', 200)
   })
 
-  it('Can run snippets', function() {
-    cy.get('[data-testid="PlayArrowIcon"]').click();
-    cy.get('.css-1hpabnv > .MuiBox-root > div > .npm__react-simple-code-editor__textarea').should("have.length.greaterThan",0);
+  it('Can run snippets', function () {
+    cy.contains('button', 'Run').click();
+    cy.get('input[placeholder="Nombre"]').type('Cypress{enter}');
+
+    cy.get('[data-testid="execution-output"] textarea').should('contain.value', 'Hola Cypress');
+    cy.contains('Finished').should('be.visible');
   });
 
-  it('Can format snippets', function() {
-    cy.get('[data-testid="ReadMoreIcon"] > path').click();
+  it('Can format snippets', function () {
+    cy.intercept('POST', '/api/format').as('format')
+
+    cy.get('[data-testid="snippet-code-editor"] textarea').clear().type('let   x:number=1;');
+    cy.get('[aria-label="Format"]').click();
+
+    cy.wait('@format').its('response.statusCode').should('eq', 200);
+    cy.get('[data-testid="snippet-code-editor"] textarea').should('not.have.value', 'let   x:number=1;');
   });
 
-  it('Can save snippets', function() {
-    cy.get('.css-10egq61 > .MuiBox-root > div > .npm__react-simple-code-editor__textarea').click();
-    cy.get('.css-10egq61 > .MuiBox-root > div > .npm__react-simple-code-editor__textarea').type("Some new line");
-    cy.get('[data-testid="SaveIcon"] > path').click();
+  it('Can save snippets', function () {
+    cy.intercept('PUT', '/api/snippets/*').as('update')
+
+    cy.get('[data-testid="snippet-code-editor"] textarea').type('{moveToEnd}println("Some new line");');
+    cy.get('[aria-label="Save changes"]').click();
+
+    cy.wait('@update').its('response.statusCode').should('eq', 200);
+    cy.then(() => cy.getSnippet('alice', id)).its('body.content').should('contain', 'println("Some new line");')
   });
 
-  it('Can delete snippets', function() {
-    cy.get('[data-testid="DeleteIcon"] > path').click();
-  });
+  it('Can delete snippets', function () {
+    cy.intercept('DELETE', '/api/snippets/*').as('delete')
+
+    cy.get('[aria-label="Delete"]').click();
+    cy.contains('button', /^Delete$/).click();
+
+    cy.wait('@delete').its('response.statusCode').should('be.oneOf', [200, 204]);
+    cy.contains('h4', name).should('not.exist');
+    cy.then(() => cy.getSnippet('alice', id)).its('status').should('eq', 404)
+  })
 })

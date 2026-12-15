@@ -1,49 +1,60 @@
-import {BACKEND_URL} from "../../src/utils/constants";
-
 describe('Add snippet tests', () => {
   beforeEach(() => {
-    // cy.loginToAuth0(
-    //     AUTH0_USERNAME,
-    //     AUTH0_PASSWORD
-    // )
-  })
-  it('Can add snippets manually', () => {
+    cy.login('alice')
+    cy.intercept('POST', '/api/snippets').as('postRequest');
     cy.visit("/")
-    cy.intercept('POST', BACKEND_URL+"/snippets", (req) => {
-      req.reply((res) => {
-        expect(res.body).to.include.keys("id","name","content","language")
-        expect(res.statusCode).to.eq(200);
-      });
-    }).as('postRequest');
+  })
 
-    /* ==== Generated with Cypress Studio ==== */
-    cy.get('.css-9jay18 > .MuiButton-root').click();
-    cy.get('.MuiList-root > [tabindex="0"]').click();
-    cy.get('#name').type('Some snippet name');
+  it('Can add snippets manually', () => {
+    const name = `manual ${Date.now()}`
+
+    cy.contains('button', 'Add Snippet').click();
+    cy.contains('li', 'Create snippet').click();
+    cy.get('#name').type(name);
     cy.get('#demo-simple-select').click()
     cy.get('[data-testid="menu-option-printscript"]').click()
 
-    cy.get('[data-testid="add-snippet-code-editor"]').click();
-    cy.get('[data-testid="add-snippet-code-editor"]').type(`const snippet: String = "some snippet" \n print(snippet)`);
-    cy.get('[data-testid="SaveIcon"]').click();
+    cy.get('[data-testid="add-snippet-code-editor"] textarea')
+        .type('const snippet: string = "some snippet";{enter}println(snippet);');
+    cy.contains('button', 'Save Snippet').click();
 
-    cy.wait('@postRequest').its('response.statusCode').should('eq', 200);
+    cy.wait('@postRequest').then(({response}) => {
+      expect(response?.statusCode).to.eq(201)
+      expect(response?.body).to.include.keys("id", "name", "content", "language")
+      expect(response?.body.name).to.eq(name)
+    });
+    // La lista es paginada: se busca por nombre
+    cy.get('input[aria-label="search"]').type(name)
+    cy.contains('[data-testid="snippet-row"]', name).should('exist')
+  })
+
+  it('Shows the error of an invalid snippet and does not create it', () => {
+    const name = `invalid ${Date.now()}`
+
+    cy.contains('button', 'Add Snippet').click();
+    cy.contains('li', 'Create snippet').click();
+    cy.get('#name').type(name);
+    cy.get('[data-testid="add-snippet-code-editor"] textarea').type('let x = ;');
+    cy.contains('button', 'Save Snippet').click();
+
+    cy.wait('@postRequest').its('response.statusCode').should('eq', 422);
+    // El modal queda abierto para corregirlo y el snippet no aparece en la lista
+    cy.contains('button', 'Save Snippet').should('be.visible');
+    cy.get('body').should('contain', '1:');
+    cy.get('[data-testid="snippet-row"]').should('not.contain', name)
   })
 
   it('Can add snippets via file', () => {
-    cy.visit("/")
-    cy.intercept('POST', BACKEND_URL+"/snippets", (req) => {
-      req.reply((res) => {
-        expect(res.body).to.include.keys("id","name","content","language")
-        expect(res.statusCode).to.eq(200);
-      });
-    }).as('postRequest');
+    cy.get('[data-testid="upload-file-input"]').selectFile("cypress/fixtures/example_ps.ps", {force: true})
 
-    /* ==== Generated with Cypress Studio ==== */
-    cy.get('[data-testid="upload-file-input"').selectFile("cypress/fixtures/example_ps.ps", {force: true})
+    // El nombre sale del archivo y el contenido del fixture
+    cy.get('#name').should('have.value', 'example_ps');
+    cy.get('[data-testid="add-snippet-code-editor"] textarea').should('contain.value', 'println(greeting);');
+    cy.contains('button', 'Save Snippet').click();
 
-    cy.get('[data-testid="SaveIcon"]').click();
-
-    cy.wait('@postRequest').its('response.statusCode').should('eq', 200);
+    cy.wait('@postRequest').then(({response}) => {
+      expect(response?.statusCode).to.eq(201)
+      expect(response?.body).to.include.keys("id", "name", "content", "language")
+    });
   })
 })

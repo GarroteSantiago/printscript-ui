@@ -20,7 +20,7 @@ import {LoadingSnippetRow, SnippetRow} from "./SnippetRow.tsx";
 import {CreateSnippetWithLang, getFileLanguage, Snippet} from "../../utils/snippet.ts";
 import {usePaginationContext} from "../../contexts/paginationContext.tsx";
 import {useSnackbarContext} from "../../contexts/snackbarContext.tsx";
-import {useGetFileTypes} from "../../utils/queries.tsx";
+import {useGetFileTypes, useSnippetsOperations} from "../../utils/queries.tsx";
 
 type SnippetTableProps = {
   handleClickSnippet: (id: string) => void;
@@ -40,6 +40,7 @@ export const SnippetTable = (props: SnippetTableProps) => {
   const {page, page_size: pageSize, count, handleChangePageSize, handleGoToPage} = usePaginationContext()
   const {createSnackbar} = useSnackbarContext()
   const {data: fileTypes} = useGetFileTypes();
+  const snippetOperations = useSnippetsOperations()
 
   const handleLoadSnippet = async (target: EventTarget & HTMLInputElement) => {
     const files = target.files
@@ -49,7 +50,8 @@ export const SnippetTable = (props: SnippetTableProps) => {
     }
     const file = files[0]
     const splitName = file.name.split(".")
-    const fileType = getFileLanguage(fileTypes ?? [], splitName.at(-1))
+    // Si el archivo se elige antes de que lleguen los lenguajes, los espera en vez de rechazarlo
+    const fileType = getFileLanguage(fileTypes ?? await snippetOperations.getFileTypes().catch(() => []), splitName.at(-1))
     if (!fileType) {
       createSnackbar('error', `File type ${splitName.at(-1)} not supported`)
       return

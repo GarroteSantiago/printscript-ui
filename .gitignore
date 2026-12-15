@@ -28,3 +28,8 @@ dist-ssr
 !.env.example
 next-env.d.ts
 .next.direnv
+
+# Salida de Cypress
+cypress/screenshots
+cypress/videos
+cypress/downloads

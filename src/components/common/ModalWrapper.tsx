@@ -15,6 +15,11 @@ export const ModalWrapper = ({open, onClose,children}: { open: boolean, onClose:
           padding: '32px',
           borderRadius: '8px',
           width: '50%',
+          // En pantallas bajas el contenido scrollea: centrado y sin tope, el borde de arriba
+          // (con el botón de guardar) quedaba fuera de la pantalla
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           gap: '16px'
