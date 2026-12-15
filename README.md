@@ -44,7 +44,7 @@ dev/ui.sh                 # construye esta UI para el login local y la deja en N
 nix develop .#e2e -c npm run e2e
 ```
 
-El shell `e2e` trae el Cypress de nixpkgs (`CYPRESS_RUN_BINARY`), de la misma versión que el paquete `cypress` de `package.json`: si se actualiza uno, hay que actualizar el otro. Los tests entran por la página del login local como alice, preparan datos por la API con el grant `password` del servidor de prueba (`cy.createSnippet`) y cada uno crea sus propios snippets con nombres únicos. En CI corren en el pull request hacia `prod` (workflow `E2E` de `snippet-searcher-infra`), contra el sistema levantado con las imágenes `dev`.
+El shell `e2e` trae el Cypress de nixpkgs (`CYPRESS_RUN_BINARY`), de la misma versión que el paquete `cypress` de `package.json`: si se actualiza uno, hay que actualizar el otro. Los tests entran por la página del login local como alice, preparan datos por la API con el grant `password` del servidor de prueba (`cy.createSnippet`) y cada uno crea sus propios snippets con nombres únicos. En CI corren en cada pull request hacia `prod` (`e2e-pr.yml`, que llama al workflow `E2E` de `snippet-searcher-infra`: Bruno y Cypress contra el sistema levantado con las imágenes `dev`). Contra un ambiente desplegado (Auth0) solo corre el humo de `cypress/e2e/deployed/`: `CYPRESS_DEPLOYED=true`.
 
 ## Configuración
 
